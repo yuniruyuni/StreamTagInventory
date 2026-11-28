@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { SpanKind } from "@opentelemetry/api";
 import { createTestContext } from "@test/helpers/context";
 import { createTestDB } from "@test/helpers/db";
+import { memorySpans } from "@test/helpers/tracing";
 import type { Database } from "@/infra/db/database";
 import { createApp } from "./index";
 
@@ -62,6 +64,48 @@ describe("presentation/createApp smoke", () => {
     const res = await buildApp().request("/health");
     expect(res.headers.get("Cache-Control")).not.toBe(
       "no-store, no-cache, must-revalidate, private, max-age=0",
+    );
+  });
+});
+
+// yuniview は SERVER スパンを要求として数える。middleware 単体だけでなく、
+// 実際の app に組み込まれていて、内側 (tRPC) のスパンがその下にぶら下がる
+// ことまで確かめる。
+describe("presentation/createApp tracing", () => {
+  const spans = memorySpans();
+  beforeEach(() => {
+    spans.reset();
+    process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "unix:///dev/null";
+  });
+  afterEach(() => {
+    delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  });
+
+  test("tRPC への要求が SERVER スパンを根にしたトレースになる", async () => {
+    await buildApp().request(
+      `/api/trpc/auth.me?input=${encodeURIComponent('{"secret":"SECRET-INPUT"}')}`,
+      { headers: { Authorization: "Bearer SECRET-BEARER" } },
+    );
+
+    const finished = spans.getFinishedSpans();
+    const server = finished.find((s) => s.kind === SpanKind.SERVER);
+    expect(server?.name).toBe("GET /api/trpc/auth.me");
+    expect(server?.attributes).toEqual({
+      "http.request.method": "GET",
+      "http.route": "/api/trpc/auth.me",
+      "http.response.status_code": 401,
+    });
+
+    const procedure = finished.find((s) => s.name === "trpc.auth.me");
+    expect(procedure?.parentSpanContext?.spanId).toBe(
+      server?.spanContext().spanId,
+    );
+    expect(procedure?.spanContext().traceId).toBe(
+      server?.spanContext().traceId,
+    );
+
+    expect(JSON.stringify(finished.map((s) => s.attributes))).not.toContain(
+      "SECRET",
     );
   });
 });

@@ -1,4 +1,5 @@
 import type { Database } from "@/infra/db/database";
+import { tracedMethods } from "@/infra/tracing";
 
 const _dbRead: unique symbol = Symbol("dbRead");
 const _dbWrite: unique symbol = Symbol("dbWrite");
@@ -80,7 +81,13 @@ export function bindAllRepos<R extends { [K in keyof R]: object }, Ctx>(
 ): { [K in keyof R]: ExtractMethods<R[K], Ctx> } {
   const bound = {} as { [K in keyof R]: ExtractMethods<R[K], Ctx> };
   for (const [key, repo] of Object.entries(rawRepos)) {
-    (bound as Record<string, unknown>)[key] = bindCtx(repo as object, ctx);
+    // repository は数が多く、1 つずつ包むと必ず漏れる。束ねるここで
+    // まとめて計測する。名前が要るので bindCtx ではなくこちらで包む。
+    // 載せるのはメソッド名だけで、引数 (spec や model) は載せない。
+    (bound as Record<string, unknown>)[key] = tracedMethods(
+      bindCtx(repo as object, ctx) as object,
+      `repo.${key}`,
+    );
   }
   return bound;
 }

@@ -59,7 +59,7 @@ bun run fix:lint      # Biome auto-fix (全ワークスペース)
 │   └── src/
 │       ├── index.ts           # エントリーポイント
 │       ├── context.ts         # コンテキスト構築
-│       ├── infra/             # DB, Logger
+│       ├── infra/             # DB, Logger, Tracing (OpenTelemetry)
 │       ├── models/common/     # ID, Fail, Result, Cursor
 │       ├── repositories/      # データアクセス層
 │       ├── usecases/          # ユースケースランナー
@@ -139,6 +139,7 @@ DB 表は `template_docs` (Y.Doc バイナリ、PK = Twitch user id) **1 枚の�
 | `DB_USER` / `DB_NAME` | DB ロール / DB 名。現状 `stream_tag_inventory` 単一ユーザー | cloudrun*.yaml 直書き |
 | `DB_PASSWORD` | DB パスワード。**末尾改行込みで格納されている** ため code 側で trim (後述) | Secret Manager (`stream-tag-inventory-db-password`) |
 | `SKIP_DB_VERIFY` | `=1` で起動時 `SELECT 1` 検証を skip。e2e / docker smoke 用 | CI ワークフロー env |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_SERVICE_NAME` | トレースの送り先 (OTLP/gRPC)。本番は yunirun が `unix:///run/yuniview-otlp/http.sock` / `true` / `tags` を入れる。**ENDPOINT が無ければ計装ごと無効** (`server/src/infra/tracing/`)。要求ごとの SERVER スパンを yuniview が要求として数える | yunirun が注入 |
 
 ### Client (build-time 埋込)
 
