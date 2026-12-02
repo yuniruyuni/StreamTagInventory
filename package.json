@@ -42,7 +42,7 @@
     "@embedded-postgres/linux-x64": "18.3.0-beta.17",
     "@embedded-postgres/windows-x64": "18.3.0-beta.17",
     "ws": "8.23.1",
-    "source-map-js": "1.2.4",
+    "source-map-js": "1.3.0",
     "sharp": "0.35.6"
   }
 }
