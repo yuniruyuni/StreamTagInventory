@@ -8,8 +8,8 @@
     "check:e2e:ui": "playwright test --ui",
     "check:e2e:headed": "playwright test --headed",
     "fix:e2e:snapshots": "playwright test --update-snapshots",
-    "check:e2e:start": "run-s 'check:e2e:build' 'check:e2e:serve'",
-    "check:e2e:build": "run-p 'check:e2e:build:**'",
+    "check:e2e:start": "bun run check:e2e:build && bun run check:e2e:serve",
+    "check:e2e:build": "bun run --parallel 'check:e2e:build:*'",
     "check:e2e:build:html": "mkdir -p static && cp ../client/src/index.html static/index.html && cp ../client/src/robots.txt static/robots.txt",
     "check:e2e:build:favicon": "bun run ../client/bin/generate-favicon.js",
     "check:e2e:build:avatar": "bun run ../client/bin/generate-avatar.js",
@@ -25,7 +25,6 @@
     "@playwright/test": "^1.64.1",
     "@tailwindcss/cli": "^4.2.4",
     "@types/node": "^26.0.0",
-    "npm-run-all2": "^9.0.0",
     "typescript": "^7.0.2",
     "yjs": "^13.6.30"
   }
