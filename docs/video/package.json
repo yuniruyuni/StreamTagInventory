@@ -42,7 +42,7 @@
     "ulid": "^3.0.2"
   },
   "overrides": {
-    "baseline-browser-mapping": "2.11.41",
+    "baseline-browser-mapping": "2.11.42",
     "browserslist": "4.29.6",
     "fast-uri": "4.2.4",
     "js-yaml": "5.5.0",
