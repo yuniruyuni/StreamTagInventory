@@ -23,7 +23,7 @@
     "@opentelemetry/exporter-trace-otlp-grpc": "^0.302.0",
     "@opentelemetry/sdk-node": "^0.302.0",
     "@trpc/server": "^11.17.0",
-    "hono": "^4.13.7",
+    "hono": "^5.0.0",
     "jose": "^6",
     "pg": "^8.20.0",
     "yjs": "^13.6.30",
