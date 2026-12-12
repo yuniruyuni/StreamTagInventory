@@ -82,6 +82,7 @@ export function createApp(ctx: Context) {
       router: appRouter,
       createContext: (_opts, c) => ({
         ...ctx,
+        now: new Date(),
         user: c.get("user"),
       }),
     }),

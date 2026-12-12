@@ -25,6 +25,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Create schema roles
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U planuser -d plandb -v ON_ERROR_STOP=1 \
+            -c 'CREATE ROLE stream_tag_inventory; CREATE ROLE stream_tag_inventory_app;'
+
       - name: Apply main branch schema (current state)
         run: |
           if git show origin/main:schema/main.sql > /dev/null 2>&1; then
@@ -32,6 +37,8 @@ jobs:
             git archive origin/main -- schema/ | tar -x -C /tmp/main_schema
             docker run --rm --network host \
               -v /tmp/main_schema/schema:/schema:ro \
+              -e PGSCHEMA_PLAN_HOST=localhost -e PGSCHEMA_PLAN_PORT=5432 \
+              -e PGSCHEMA_PLAN_USER=planuser -e PGSCHEMA_PLAN_PASSWORD=planpass -e PGSCHEMA_PLAN_DB=plandb \
               pgschema/pgschema@sha256:5e4b387fe97d6dfd5bc6ff64ee25c8696fb3ce9be52aa351e9cb05abd3ee73b0 apply \
               --file /schema/main.sql \
               --host localhost --port 5432 \
@@ -48,14 +55,16 @@ jobs:
         run: |
           docker run --rm --network host \
             -v "${WORKSPACE}/schema:/schema:ro" \
+            -e PGSCHEMA_PLAN_HOST=localhost -e PGSCHEMA_PLAN_PORT=5432 \
+            -e PGSCHEMA_PLAN_USER=planuser -e PGSCHEMA_PLAN_PASSWORD=planpass -e PGSCHEMA_PLAN_DB=plandb \
             pgschema/pgschema@sha256:5e4b387fe97d6dfd5bc6ff64ee25c8696fb3ce9be52aa351e9cb05abd3ee73b0 plan \
             --file /schema/main.sql \
             --host localhost --port 5432 \
             --user planuser --password planpass --db plandb \
-            > plan_output.txt 2>&1 || true
+            > plan_output.txt 2>&1
 
       - name: Comment plan on PR
-        if: always()
+        if: always() && hashFiles('plan_output.txt') != '' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

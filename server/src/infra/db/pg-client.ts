@@ -1,6 +1,6 @@
 import pg, { type PoolClient, type QueryResultRow } from "pg";
 import type { Database } from "./database";
-import type { SQLFragment } from "./sql";
+import { finalize, type SQLFragment } from "./sql";
 
 type Queryable = pg.Pool | PoolClient;
 
@@ -86,14 +86,4 @@ export class PgDatabase implements Database {
   }
 }
 
-export function finalize(fragment: SQLFragment): {
-  query: string;
-  params: readonly unknown[];
-} {
-  let index = 0;
-  const query = fragment.query.replace(/\?/g, () => {
-    index++;
-    return `$${index}`;
-  });
-  return { query, params: fragment.params };
-}
+export { finalize };

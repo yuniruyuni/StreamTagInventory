@@ -1,86 +1,75 @@
-/**
- * `SQLFragment` は **`sql\`\`` タグ / `sql.raw` / `sql.empty` / `sql.list` /
- * `sql.join` 経由でしか生成できない**。`Brand` symbol はこのモジュール外に
- * export しないため、外部コードが `{ query, params }` の素オブジェクトを
- * `SQLFragment` として渡そうとしても構造互換が成立しない。
- *
- * `db.queryXxx` に渡す SQL はすべてこのファクトリを通す必要があり、
- * 生文字列を混ぜたいときは **`sql.raw(...)` を使うことで「ここは
- * 安全性を呼出側が保証した」ことが視覚的に宣言される**。
- */
-const Brand: unique symbol = Symbol("stream-tag-inventory.SQLFragment");
+// parts の境界だけがバインド位置。SQL 本文中の ? は演算子や文字列として保持する。
+const parts = Symbol("SQLFragment");
 
 export interface SQLFragment {
-  readonly [Brand]: true;
+  readonly [parts]: readonly string[];
   readonly query: string;
   readonly params: readonly unknown[];
 }
 
-/** モジュール内部専用のファクトリ。外部から呼べないよう export しない。 */
-function make(query: string, params: readonly unknown[]): SQLFragment {
-  return { [Brand]: true, query, params };
+function make(chunks: string[], params: unknown[]): SQLFragment {
+  return { [parts]: chunks, query: chunks.join("?"), params };
 }
 
-function isFragment(value: unknown): value is SQLFragment {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    Brand in value &&
-    (value as Record<symbol, unknown>)[Brand] === true
-  );
+function append(chunks: string[], params: unknown[], fragment: SQLFragment) {
+  const nested = fragment[parts];
+  chunks[chunks.length - 1] += nested[0];
+  for (const chunk of nested.slice(1)) chunks.push(chunk);
+  for (const param of fragment.params) params.push(param);
+}
+
+export function finalize(fragment: SQLFragment) {
+  const query = fragment[parts]
+    .map((chunk, i) => (i === 0 ? chunk : `$${i}${chunk}`))
+    .join("");
+  return { query, params: fragment.params };
 }
 
 export function sql(
   strings: TemplateStringsArray,
   ...values: unknown[]
 ): SQLFragment {
-  const queryParts: string[] = [];
+  const chunks = [strings[0]];
   const params: unknown[] = [];
-  for (let i = 0; i < strings.length; i++) {
-    queryParts.push(strings[i]);
-    if (i < values.length) {
-      const value = values[i];
-      if (isFragment(value)) {
-        queryParts.push(value.query);
-        params.push(...value.params);
-      } else {
-        queryParts.push("?");
-        params.push(value);
-      }
+  for (const [i, value] of values.entries()) {
+    if (typeof value === "object" && value !== null && parts in value) {
+      const fragment = value as SQLFragment;
+      append(chunks, params, fragment);
+    } else {
+      params.push(value);
+      chunks.push("");
     }
+    chunks[chunks.length - 1] += strings[i + 1];
   }
-  return make(queryParts.join(""), params);
+  return make(chunks, params);
 }
 
 export namespace sql {
+  // separator と raw には信頼できる SQL 構文だけを渡す。
   export function join(
     fragments: SQLFragment[],
     separator: string,
   ): SQLFragment {
-    if (fragments.length === 0) return make("", []);
-    const queries: string[] = [];
+    const chunks = [""];
     const params: unknown[] = [];
-    for (const f of fragments) {
-      queries.push(f.query);
-      params.push(...f.params);
+    for (const [i, fragment] of fragments.entries()) {
+      if (i) chunks[chunks.length - 1] += separator;
+      append(chunks, params, fragment);
     }
-    return make(queries.join(separator), params);
+    return make(chunks, params);
   }
 
-  /**
-   * 生の SQL 文字列を SQLFragment として包む。**呼出側が SQL injection 安全性を
-   * 保証する責務を持つ** (user 入力を渡すのは原則禁止)。用途例: ORDER BY の
-   * カラム名 / 方向など placeholder で表現できない構文要素の挿入。
-   */
   export function raw(query: string): SQLFragment {
-    return make(query, []);
+    return make([query], []);
   }
 
   export function list(values: unknown[]): SQLFragment {
-    return make(values.map(() => "?").join(", "), values);
+    const chunks = Array<string>(values.length + 1).fill(", ");
+    chunks[0] = chunks[values.length] = "";
+    return make(chunks, [...values]);
   }
 
   export function empty(): SQLFragment {
-    return make("1=1", []);
+    return raw("1=1");
   }
 }

@@ -80,3 +80,12 @@ describe("brand protection", () => {
     expect(composed.params).toEqual([]);
   });
 });
+
+test("binds plain JSON and preserves literal and JSONB question marks", () => {
+  const value = { query: "data", params: [] };
+  const columns = sql.join([sql`${value}`, sql`doc ? ${"key"}`], ", ");
+  expect(finalize(sql`SELECT '?', ${columns}, ${sql.list([1, 2])}`)).toEqual({
+    query: "SELECT '?', $1, doc ? $2, $3, $4",
+    params: [value, "key", 1, 2],
+  });
+});

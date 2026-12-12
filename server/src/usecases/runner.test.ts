@@ -20,9 +20,14 @@ function createStubDb(): Database & { trace: string[] } {
     queryRun: async () => ({ rowCount: 0 }),
     transaction: async <T>(fn: (tx: Database) => Promise<T>) => {
       trace.push("tx:start");
-      const r = await fn(db);
-      trace.push("tx:end");
-      return r;
+      try {
+        const r = await fn(db);
+        trace.push("tx:end");
+        return r;
+      } catch (error) {
+        trace.push("tx:rollback");
+        throw error;
+      }
     },
     readTransaction: async <T>(fn: (tx: Database) => Promise<T>) => {
       trace.push("readTx:start");
@@ -216,8 +221,8 @@ describe("usecase runner", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.code).toBe("CONSTRAINT");
     expect(later).toEqual([]);
-    // write が走る tx は開いて閉じる。finish 用の 2 つ目の tx は開かない
-    expect(stubDb.trace).toEqual(["tx:start", "tx:end"]);
+    // write は rollback し、finish 用の 2 つ目の tx は開かない
+    expect(stubDb.trace).toEqual(["tx:start", "tx:rollback"]);
   });
 
   test("unhandled throw in a phase is caught and converted to INTERNAL Fail", async () => {

@@ -1,5 +1,7 @@
 # Stream Tag Inventory
 
+> PostgreSQL 18 のローカル Compose は新しい `pgdata18` volume を使用します。旧 DB は自動移行されません。必要な場合は旧構成で dump を取得してから切り替えてください。アプリは `stream_tag_inventory_app`、migration は `stream_tag_inventory` で接続します。
+
 Twitchストリーマー向けの配信設定管理ツールです。カテゴリとタグを効率的に管理し、配信設定を素早く切り替えることができます。
 
 ## 主な機能
