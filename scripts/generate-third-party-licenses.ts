@@ -32,9 +32,7 @@ interface PackageJson {
 
 type Target = "browser" | "server";
 type LicenseDocumentOrigin =
-  | "canonical-fallback"
-  | "package-file"
-  | "reviewed-override";
+  "canonical-fallback" | "package-file" | "reviewed-override";
 
 interface LicenseDocument {
   hash: string;
