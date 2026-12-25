@@ -4,7 +4,7 @@
  *   bun run build.ts [outfile]   (既定: dist/server)
  *
  * `bun build --compile` をそのまま使わないのは、OTLP gRPC exporter
- * (@opentelemetry/otlp-grpc-exporter-base 0.300 系) が `@grpc/grpc-js` を
+ * (@opentelemetry/otlp-grpc-exporter-base 0.303 系) が `@grpc/grpc-js` を
  * `createRequire(import.meta.url)` 経由の実行時 require で読むため。
  * バンドラはこれを辿れず、実行ファイルの中では解決できない。
  * 送り先が指定された本番でだけ、最初のスパンを送る時に落ちる。
@@ -13,7 +13,7 @@
  */
 import type { BunPlugin } from "bun";
 
-const GRPC_REQUIRE = '__require("@grpc/grpc-js")';
+const GRPC_REQUIRE = '(/* @__PURE__ */ __require())("@grpc/grpc-js")';
 
 // OTel 側の実装が変わって置換が一度も当たらなくなると、ビルドは通るのに
 // 本番でだけ落ちる元の状態に戻る。置換した数を数え、0 ならビルドを失敗させる。
